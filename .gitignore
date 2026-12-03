@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.next/
+.env
+storage/pdfs/
+coverage/
+coverage.json
+artifacts/
+cache/
+typechain-types/
+next-env.d.ts
+*.tsbuildinfo

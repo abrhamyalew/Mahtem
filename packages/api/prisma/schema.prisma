@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  REGISTRAR
+}
+
+enum CertStatus {
+  ANCHORING
+  ACTIVE
+  REVOKED
+  FAILED
+}
+
+enum VerifyMethod {
+  CODE
+  LINK
+  PDF
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(REGISTRAR)
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  issued       Certificate[]
+}
+
+model Certificate {
+  id               String            @id @default(uuid())
+  verificationCode String            @unique
+  certIdHash       String            @unique
+  studentId        String
+  graduateName     String
+  degreeTitle      String
+  department       String
+  classification   String
+  graduationDate   String
+  schemaVersion    Int               @default(1)
+  salt             String
+  dataHash         String
+  pdfHash          String            @unique
+  pdfPath          String
+  txHash           String?
+  chainId          Int
+  contractAddress  String
+  status           CertStatus
+  failureReason    String?
+  revokeReason     String?
+  issuedAt         DateTime?
+  revokedAt        DateTime?
+  replacesId       String?           @unique
+  replaces         Certificate?      @relation("Reissue", fields: [replacesId], references: [id])
+  replacedBy       Certificate?      @relation("Reissue")
+  issuedById       String
+  issuedBy         User              @relation(fields: [issuedById], references: [id])
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  logs             VerificationLog[]
+}
+
+model VerificationLog {
+  id            String       @id @default(uuid())
+  certificateId String?
+  method        VerifyMethod
+  verdict       String
+  integrityOk   Boolean?
+  latencyMs     Int
+  createdAt     DateTime     @default(now())
+  certificate   Certificate? @relation(fields: [certificateId], references: [id])
+}

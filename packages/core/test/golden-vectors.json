@@ -1,0 +1,71 @@
+{
+  "codes": [
+    {
+      "body": "7K4M9QXD2",
+      "check": "C",
+      "normalized": "7K4M9QXD2C",
+      "display": "7K4M 9QXD 2C",
+      "certId": "0xd678df4b6aa2e756ac8a5aad51eb8f1600b66ff955af6a5ec640352205fa048e",
+      "sha256": "0x6588dbf37158feefa465b4b8c7c923d617105a9287a97c3d90bae1050cc514ad"
+    },
+    {
+      "body": "3H8R2ZVP5",
+      "check": "B",
+      "normalized": "3H8R2ZVP5B",
+      "display": "3H8R 2ZVP 5B",
+      "certId": "0x156b29c539abba5e92f80a7d16057751a428b9a26a1abeb1171458010e1741dc"
+    }
+  ],
+  "baseFields": {
+    "studentId": "UGR/0001/15",
+    "degreeTitle": "Bachelor of Science in Information Technology",
+    "department": "Information Technology",
+    "classification": "Distinction",
+    "graduationDate": "2027-07-15"
+  },
+  "vectors": [
+    {
+      "id": "A",
+      "salt": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "graduateName": "Hanna Bekele",
+      "canonicalJson": "{\"v\":1,\"studentId\":\"UGR/0001/15\",\"graduateName\":\"Hanna Bekele\",\"degreeTitle\":\"Bachelor of Science in Information Technology\",\"department\":\"Information Technology\",\"classification\":\"Distinction\",\"graduationDate\":\"2027-07-15\"}",
+      "dataHash": "0x64059ba409b12f551fdfd95d0449ecd65a949f89ceade4c4b12169ffc000d119"
+    },
+    {
+      "id": "B",
+      "salt": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "graduateName": "  Hanna   Bekele  ",
+      "dataHash": "0x64059ba409b12f551fdfd95d0449ecd65a949f89ceade4c4b12169ffc000d119"
+    },
+    {
+      "id": "C",
+      "salt": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "graduateName": "Abebe \"Abe\" Kebede\\Test",
+      "dataHash": "0x90a556af4decb663cf7c77935b2a94dc64fa11562166f1bea201a67ec2c6de34"
+    },
+    {
+      "id": "D",
+      "salt": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "graduateName": "ሐና በቀለ",
+      "dataHash": "0x5d44add294cbc9196f65d728f2796951aeff0ecb67bc7d5be146a810f2733dd8"
+    },
+    {
+      "id": "E1",
+      "salt": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "graduateName": "José Bekele",
+      "dataHash": "0xf95b0b9b0ecec30422e5ebfa70c0578fa02325d53fd8c33928cc34fc43bea926"
+    },
+    {
+      "id": "E2",
+      "salt": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "graduateName": "José Bekele",
+      "dataHash": "0xf95b0b9b0ecec30422e5ebfa70c0578fa02325d53fd8c33928cc34fc43bea926"
+    },
+    {
+      "id": "A_ff",
+      "salt": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "graduateName": "Hanna Bekele",
+      "dataHash": "0x6fd39d550dcf6df2728768e8cf43ca9fbd5c62545da5de31f0f6bf720122279a"
+    }
+  ]
+}
