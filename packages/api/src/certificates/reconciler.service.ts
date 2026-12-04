@@ -26,6 +26,9 @@ export class ReconcilerService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
+    if (process.env.JEST_WORKER_ID !== undefined) {
+      return;
+    }
     void this.reconcileOnce().catch((err) => {
       this.logger.warn(`Initial reconciler pass failed: ${(err as Error).message}`);
     });

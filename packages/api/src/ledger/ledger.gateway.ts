@@ -296,7 +296,7 @@ export class LedgerGateway implements OnModuleDestroy {
     const code = e?.code || e?.cause?.code || '';
     const msg = e?.message || '';
 
-    if (code === 'INSUFFICIENT_FUNDS' || /insufficient funds/i.test(msg)) {
+    if (code === 'INSUFFICIENT_FUNDS' || /insufficient funds|doesn't have enough funds/i.test(msg)) {
       return new InsufficientFundsError(msg || 'Issuer wallet has insufficient funds');
     }
 

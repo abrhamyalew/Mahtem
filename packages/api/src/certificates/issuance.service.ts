@@ -67,6 +67,7 @@ export interface IssueRuntimeOptions {
   receiptTimeoutMs?: number;
   simulateCrashBeforeDbUpdate?: boolean;
   simulateCrashBeforeSend?: boolean;
+  codeGenerator?: () => string;
 }
 
 @Injectable()
@@ -133,7 +134,7 @@ export class IssuanceService {
 
     for (let attempt = 1; attempt <= maxCodeAttempts; attempt++) {
       const certificateId = randomUUID();
-      const verificationCode = generateCode();
+      const verificationCode = (opts?.codeGenerator ?? generateCode)();
       const displayCode = formatDisplayCode(verificationCode);
       const certIdHash = deriveCertId(verificationCode);
       const salt = generateSalt();

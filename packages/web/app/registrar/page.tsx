@@ -128,13 +128,20 @@ export default function RegistrarPage() {
       setError(`${err.errorCode}: ${err.message}`);
       return;
     }
-    const blob = await res.blob();
+    const arrayBuf = await res.arrayBuffer();
+    if (arrayBuf.byteLength === 0) {
+      setError('Downloaded PDF payload was empty.');
+      return;
+    }
+    const blob = new Blob([arrayBuf], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `certificate-${row.verificationCode}.pdf`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   async function handleRevoke(id: string) {

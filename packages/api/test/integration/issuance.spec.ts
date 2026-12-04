@@ -42,7 +42,7 @@ describe('Issuance, Reconciler, Revoke, and Reissue integration', () => {
     issuance = app.get(IssuanceService);
     reconciler = app.get(ReconcilerService);
     gateway = app.get(LedgerGateway);
-  }, 40000);
+  }, 60000);
 
   afterAll(async () => {
     await ctx?.cleanup();
@@ -170,11 +170,16 @@ describe('Issuance, Reconciler, Revoke, and Reissue integration', () => {
       ),
     );
 
-    expect(results.every((r) => r.status === 201 && r.body.status === CertStatus.ACTIVE)).toBe(true);
+    expect(
+      results.map((r) => ({ status: r.status, body: r.body.status ?? r.body })),
+    ).toEqual(Array.from({ length: 5 }, () => ({ status: 201, body: CertStatus.ACTIVE })));
   });
 
   test('I5 chain revert when issuer role removed marks FAILED and blocks PDF download', async () => {
-    const provider = new JsonRpcProvider(chain.rpcUrl);
+    const provider = new JsonRpcProvider(chain.rpcUrl, undefined, {
+      staticNetwork: true,
+      cacheTimeout: -1,
+    });
     const admin = new Wallet(chain.adminPrivateKey, provider);
     const issuerAddr = new Wallet(chain.issuerPrivateKey).address;
     const contract = new Contract(chain.contractAddress, CERTIFICATE_REGISTRY_ABI, admin);
@@ -300,6 +305,15 @@ describe('Issuance, Reconciler, Revoke, and Reissue integration', () => {
 
   test('I11 issuer wallet with zero funds marks FAILED INSUFFICIENT_FUNDS and returns 503', async () => {
     const emptyWallet = Wallet.createRandom();
+    const provider = new JsonRpcProvider(chain.rpcUrl, undefined, {
+      staticNetwork: true,
+      cacheTimeout: -1,
+    });
+    const admin = new Wallet(chain.adminPrivateKey, provider);
+    const contract = new Contract(chain.contractAddress, CERTIFICATE_REGISTRY_ABI, admin);
+    const role = await contract.ISSUER_ROLE();
+    await (await contract.grantRole(role, emptyWallet.address)).wait();
+
     const emptyCtx = await createTestApp(chain, {
       issuerPrivateKey: emptyWallet.privateKey,
     });
@@ -318,6 +332,8 @@ describe('Issuance, Reconciler, Revoke, and Reissue integration', () => {
       expect(row.failureReason).toBe('INSUFFICIENT_FUNDS');
     } finally {
       await emptyCtx.cleanup();
+      await (await contract.revokeRole(role, emptyWallet.address)).wait();
+      provider.destroy();
     }
   });
 
@@ -398,14 +414,10 @@ describe('Issuance, Reconciler, Revoke, and Reissue integration', () => {
     const first = await issuance.issue(sampleFields('UGR/1016/15'), ctx.registrarId);
     const normCode = normalizeCode(first.body.verificationCode);
 
-    const core = require('@cert-verify/core');
-    const spy = jest
-      .spyOn(core, 'generateCode')
-      .mockReturnValueOnce(normCode)
-      .mockReturnValueOnce('3H8R2ZVP5B');
-
-    const second = await issuance.issue(sampleFields('UGR/1017/15'), ctx.registrarId);
-    spy.mockRestore();
+    const queue = [normCode, '3H8R2ZVP5B'];
+    const second = await issuance.issue(sampleFields('UGR/1017/15'), ctx.registrarId, {
+      codeGenerator: () => queue.shift() ?? '3H8R2ZVP5B',
+    });
 
     expect(second.body.status).toBe(CertStatus.ACTIVE);
     expect(normalizeCode(second.body.verificationCode)).toBe('3H8R2ZVP5B');

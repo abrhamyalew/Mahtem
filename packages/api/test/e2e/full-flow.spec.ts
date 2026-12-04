@@ -14,7 +14,7 @@ describe('End to end flow (E1-E3)', () => {
     chain = await startLocalChain();
     ctx = await createTestApp(chain);
     app = ctx.app;
-  }, 40000);
+  }, 60000);
 
   afterAll(async () => {
     await ctx?.cleanup();

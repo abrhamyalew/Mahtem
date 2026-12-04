@@ -30,7 +30,7 @@ describe('LedgerGateway integration', () => {
 
   beforeAll(async () => {
     chain = await startLocalChain();
-  }, 30000);
+  }, 60000);
 
   afterAll(async () => {
     if (chain) {

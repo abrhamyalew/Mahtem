@@ -3,12 +3,15 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import * as dotenv from 'dotenv';
 import { createAppModule } from '../../src/app.module';
 import { seedRegistrar } from '../../src/auth/seed';
 import { HttpExceptionFilter } from '../../src/common/http-exception.filter';
 import { AppConfig } from '../../src/config/config';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { LocalChainHandle } from './hardhat-node';
+
+dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 
 export async function createTestApp(
   chain: LocalChainHandle,
@@ -53,9 +56,17 @@ export async function createTestApp(
   await app.init();
 
   const prisma = app.get(PrismaService);
-  await prisma.verificationLog.deleteMany();
-  await prisma.certificate.deleteMany();
-  await prisma.user.deleteMany();
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await prisma.$connect();
+      await prisma.verificationLog.deleteMany();
+      await prisma.certificate.deleteMany();
+      break;
+    } catch (err) {
+      if (attempt === 3) throw err;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
 
   const registrar = await seedRegistrar(prisma, config);
   const authService = app.get(require('../../src/auth/auth.service').AuthService);

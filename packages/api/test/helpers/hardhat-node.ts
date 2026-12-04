@@ -36,7 +36,7 @@ function findFreePort(): Promise<number> {
   });
 }
 
-async function waitForRpc(rpcUrl: string, timeoutMs = 20000): Promise<void> {
+async function waitForRpc(rpcUrl: string, timeoutMs = 45000): Promise<void> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
@@ -22,7 +21,6 @@ export function createAppModule(customConfig?: AppConfig) {
   @Module({
     imports: [
       MulterModule.register({
-        storage: memoryStorage(),
         limits: { fileSize: config.maxPdfBytes },
       }),
     ],
@@ -60,5 +58,3 @@ export function createAppModule(customConfig?: AppConfig) {
 
   return DynamicAppModule;
 }
-
-export const AppModule = createAppModule();

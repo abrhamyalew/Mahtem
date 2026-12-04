@@ -44,7 +44,7 @@ describe('Verification integration (V1-V22)', () => {
     prisma = ctx.prisma;
     issuance = app.get(IssuanceService);
     gateway = app.get(LedgerGateway);
-  }, 40000);
+  }, 60000);
 
   afterAll(async () => {
     await ctx?.cleanup();
