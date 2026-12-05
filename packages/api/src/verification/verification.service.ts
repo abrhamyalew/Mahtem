@@ -8,7 +8,13 @@ import {
   InvalidVerificationCodeError,
   normalizeCode,
 } from '@cert-verify/core';
-import { CertificateFields, Verdict, VerificationChainInfo, VerificationResult } from '@cert-verify/shared';
+import {
+  CertificateFields,
+  Verdict,
+  VerificationChainInfo,
+  VerificationChecks,
+  VerificationResult,
+} from '@cert-verify/shared';
 import { Certificate, VerifyMethod } from '@prisma/client';
 import { AppConfig } from '../config/config';
 import { LedgerMisconfiguredError } from '../ledger/ledger.errors';
@@ -35,7 +41,14 @@ export class VerificationService {
           method,
           {
             verdict: Verdict.UNREADABLE,
-            message: 'The verification code is malformed or failed check-digit validation.',
+            checks: {
+              dataFingerprintMatch: null,
+              pdfByteMatch: null,
+              checkedUploadedPdf: false,
+              liveChainStatus: 'NOT_ANCHORED',
+            },
+            message:
+              'This code does not match the 10-character format or failed its built-in typo check. No blockchain lookup was needed.',
           },
           null,
           start,
@@ -63,7 +76,14 @@ export class VerificationService {
         VerifyMethod.PDF,
         {
           verdict: Verdict.FILE_CHANGED,
-          message: 'This PDF does not match any issued certificate on record.',
+          checks: {
+            dataFingerprintMatch: null,
+            pdfByteMatch: false,
+            checkedUploadedPdf: true,
+            liveChainStatus: 'NOT_ANCHORED',
+          },
+          message:
+            'This PDF does not match any original certificate issued by the University of Gondar. Re-saving, scanning, or compressing a PDF changes its exact file fingerprint.',
         },
         null,
         start,
@@ -82,25 +102,43 @@ export class VerificationService {
     chain: OnChainCredential | null,
     uploadedPdfHash?: string,
   ): { result: VerificationResult; integrityOk: boolean | null } {
+    const checkedUploadedPdf = Boolean(uploadedPdfHash);
+
     if (!chain) {
       return {
         result: {
           verdict: Verdict.NOT_FOUND,
-          message: 'No anchored certificate exists on the blockchain for this identifier.',
+          checks: {
+            dataFingerprintMatch: null,
+            pdfByteMatch: checkedUploadedPdf ? false : null,
+            checkedUploadedPdf,
+            liveChainStatus: 'NOT_ANCHORED',
+          },
+          message:
+            'No issued certificate exists on the blockchain for this identifier. Check lookalike characters (0/O, 1/I) or upload the original PDF.',
         },
         integrityOk: null,
       };
     }
 
     const chainInfo = this.toChainInfo(certId, row, chain);
+    const liveChainStatus = chain.isRevoked ? 'REVOKED' : 'ACTIVE';
 
     if (!row) {
+      const checks: VerificationChecks = {
+        dataFingerprintMatch: false,
+        pdfByteMatch: false,
+        checkedUploadedPdf,
+        liveChainStatus,
+      };
       if (chain.isRevoked) {
         return {
           result: {
             verdict: Verdict.REVOKED,
+            checks,
             chain: chainInfo,
-            message: 'This certificate has been permanently revoked on the blockchain.',
+            message:
+              'This certificate has been permanently revoked on the blockchain, and its off-chain record is unavailable.',
           },
           integrityOk: null,
         };
@@ -108,8 +146,10 @@ export class VerificationService {
       return {
         result: {
           verdict: Verdict.RECORD_ALTERED,
+          checks,
           chain: chainInfo,
-          message: 'An on-chain record exists, but the registry database record is missing.',
+          message:
+            'An on-chain record exists, but the registry database record is missing. Graduate details are withheld for safety.',
         },
         integrityOk: false,
       };
@@ -137,16 +177,23 @@ export class VerificationService {
       (!uploadedPdfHash || hashesEqual(uploadedPdfHash, chain.pdfHash));
 
     const integrityOk = dataMatch && pdfMatch;
+    const checks: VerificationChecks = {
+      dataFingerprintMatch: dataMatch,
+      pdfByteMatch: pdfMatch,
+      checkedUploadedPdf,
+      liveChainStatus,
+    };
 
     if (chain.isRevoked) {
       return {
         result: {
           verdict: Verdict.REVOKED,
           ...(integrityOk ? { details: fields } : {}),
+          checks,
           chain: chainInfo,
           message: integrityOk
-            ? 'This certificate has been permanently revoked by the registrar.'
-            : 'This certificate has been permanently revoked, and its off-chain record failed integrity checks.',
+            ? 'This certificate was originally issued by the University of Gondar, then permanently revoked by the registrar. Do not accept it as an active credential.'
+            : 'This certificate has been permanently revoked on the blockchain, and its off-chain record failed integrity checks.',
         },
         integrityOk,
       };
@@ -156,8 +203,10 @@ export class VerificationService {
       return {
         result: {
           verdict: Verdict.RECORD_ALTERED,
+          checks,
           chain: chainInfo,
-          message: 'Registry database data does not match the cryptographic fingerprints anchored on chain.',
+          message:
+            'The registry database record no longer matches the digital fingerprint sealed on the blockchain. Graduate details are withheld.',
         },
         integrityOk: false,
       };
@@ -167,9 +216,10 @@ export class VerificationService {
       result: {
         verdict: Verdict.VERIFIED,
         details: fields,
+        checks,
         chain: chainInfo,
         message:
-          'Certificate is authentic and active. Please confirm that the printed details match the verified record above.',
+          'This certificate matches the official University of Gondar record and has not been altered or revoked. Confirm the printed details match below.',
       },
       integrityOk: true,
     };
@@ -192,11 +242,39 @@ export class VerificationService {
     row: Certificate | null,
     chain: OnChainCredential,
   ): VerificationChainInfo {
+    const isSepolia = this.config.chainId === 11155111;
+    const networkName = isSepolia
+      ? 'Ethereum Sepolia Testnet'
+      : this.config.chainId === 31337
+        ? 'Local Hardhat Node'
+        : `EVM Chain ${this.config.chainId}`;
+
+    const blockNumber = row?.blockNumber ?? undefined;
+    const confirmations =
+      blockNumber !== undefined && chain.latestBlock != null
+        ? Math.max(1, chain.latestBlock - blockNumber + 1)
+        : undefined;
+
     return {
       certId,
       issuedAt: new Date(chain.issuedAt * 1000).toISOString(),
       ...(chain.isRevoked ? { revokedAt: new Date(chain.revokedAt * 1000).toISOString() } : {}),
       ...(row?.txHash ? { txHash: row.txHash } : {}),
+      ...(row?.revokeTxHash ? { revokeTxHash: row.revokeTxHash } : {}),
+      issuerAddress: chain.issuer,
+      ...(blockNumber !== undefined ? { blockNumber } : {}),
+      ...(row?.blockHash ? { blockHash: row.blockHash } : {}),
+      ...(confirmations !== undefined ? { confirmations } : {}),
+      networkName,
+      ...(isSepolia && row?.txHash
+        ? { explorerTxUrl: `https://sepolia.etherscan.io/tx/${row.txHash}` }
+        : {}),
+      ...(isSepolia && blockNumber !== undefined
+        ? { explorerBlockUrl: `https://sepolia.etherscan.io/block/${blockNumber}` }
+        : {}),
+      ...(isSepolia
+        ? { explorerContractUrl: `https://sepolia.etherscan.io/address/${this.config.contractAddress}` }
+        : {}),
       contractAddress: this.config.contractAddress,
       chainId: this.config.chainId,
     };

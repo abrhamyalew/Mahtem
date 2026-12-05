@@ -32,11 +32,27 @@ export interface CertificateFields {
   graduationDate: string;
 }
 
+export interface VerificationChecks {
+  dataFingerprintMatch: boolean | null;
+  pdfByteMatch: boolean | null;
+  checkedUploadedPdf: boolean;
+  liveChainStatus: 'ACTIVE' | 'REVOKED' | 'NOT_ANCHORED';
+}
+
 export interface VerificationChainInfo {
   certId: string;
   issuedAt: string;
   revokedAt?: string;
   txHash?: string;
+  revokeTxHash?: string;
+  issuerAddress?: string;
+  blockNumber?: number;
+  blockHash?: string;
+  confirmations?: number;
+  networkName?: string;
+  explorerTxUrl?: string;
+  explorerBlockUrl?: string;
+  explorerContractUrl?: string;
   contractAddress: string;
   chainId: number;
 }
@@ -44,6 +60,7 @@ export interface VerificationChainInfo {
 export interface VerificationResult {
   verdict: Verdict;
   details?: CertificateFields;
+  checks?: VerificationChecks;
   chain?: VerificationChainInfo;
   message: string;
 }

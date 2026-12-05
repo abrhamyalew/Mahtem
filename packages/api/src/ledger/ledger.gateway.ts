@@ -29,6 +29,7 @@ export interface OnChainCredential {
   issuedAt: number;
   revokedAt: number;
   isRevoked: boolean;
+  latestBlock?: number | null;
 }
 
 export interface PendingTxHandle {
@@ -115,8 +116,18 @@ export class LedgerGateway implements OnModuleDestroy {
 
   async get(certId: string): Promise<OnChainCredential | null> {
     return this.withReadRetry(async () => {
-      await this.assertNetworkAndContract();
-      const res = await this.contract.getCertificate(certId);
+      const [, callOutcome, latestBlock] = await Promise.all([
+        this.assertNetworkAndContract(),
+        this.contract.getCertificate(certId).then(
+          (res) => ({ ok: true as const, res }),
+          (err: unknown) => ({ ok: false as const, err }),
+        ),
+        this.provider.getBlockNumber().catch(() => null),
+      ]);
+      if (!callOutcome.ok) {
+        throw callOutcome.err;
+      }
+      const res = callOutcome.res;
       const issuedAt = Number(res.issuedAt);
       if (issuedAt === 0) {
         return null;
@@ -128,6 +139,7 @@ export class LedgerGateway implements OnModuleDestroy {
         issuedAt,
         revokedAt: Number(res.revokedAt),
         isRevoked: Boolean(res.isRevoked),
+        latestBlock,
       };
     });
   }
@@ -245,13 +257,15 @@ export class LedgerGateway implements OnModuleDestroy {
   }
 
   private async assertNetworkAndContract(): Promise<void> {
-    const actualChainId = await this.fetchLiveChainId();
+    const [actualChainId, code] = await Promise.all([
+      this.fetchLiveChainId(),
+      this.provider.getCode(this.config.contractAddress),
+    ]);
     if (actualChainId !== this.config.chainId) {
       throw new LedgerMisconfiguredError(
         `Configured CHAIN_ID ${this.config.chainId} does not match RPC chainId ${actualChainId}`,
       );
     }
-    const code = await this.provider.getCode(this.config.contractAddress);
     if (code === '0x') {
       throw new LedgerMisconfiguredError(`No contract deployed at ${this.config.contractAddress}`);
     }

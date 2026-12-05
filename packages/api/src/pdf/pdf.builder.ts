@@ -126,6 +126,14 @@ export class PdfBuilder {
     page.drawText('VERIFICATION CODE', { x: 88, y: 162, size: 8, font: bold, color: muted });
     page.drawText(displayCode, { x: 88, y: 138, size: 16, font: mono, color: dark });
 
+    page.drawText('Scan the QR code or enter the code above to check live authenticity and revocation.', {
+      x: 76,
+      y: 90,
+      size: 8,
+      font: sans,
+      color: muted,
+    });
+
     page.drawText(`Verify online: ${verifyUrl}`, {
       x: 76,
       y: 74,

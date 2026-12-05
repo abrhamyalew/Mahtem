@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { CertStatus } from '@prisma/client';
 import { Response } from 'express';
+import * as QRCode from 'qrcode';
 import { AuthenticatedRequest, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { IssueCertificateDto, RevokeCertificateDto } from './dto';
 import { IssuanceService } from './issuance.service';
@@ -69,5 +70,18 @@ export class CertificatesController {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Length', String(bytes.length));
     res.send(bytes);
+  }
+
+  @Get(':id/qr')
+  async downloadQr(@Param('id') id: string, @Res() res: Response): Promise<void> {
+    const verifyUrl = await this.issuance.getVerificationUrlForQr(id);
+    const svg = await QRCode.toString(verifyUrl, {
+      type: 'svg',
+      margin: 1,
+      width: 200,
+      color: { dark: '#111111', light: '#FFFFFF' },
+    });
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.send(svg);
   }
 }

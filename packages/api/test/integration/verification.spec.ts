@@ -70,7 +70,16 @@ describe('Verification integration (V1-V22)', () => {
 
     expect(r1.body.verdict).toBe(Verdict.VERIFIED);
     expect(r1.body.details.studentId).toBe('UGR/4101/15');
+    expect(r1.body.checks).toEqual({
+      dataFingerprintMatch: true,
+      pdfByteMatch: true,
+      checkedUploadedPdf: false,
+      liveChainStatus: 'ACTIVE',
+    });
     expect(r1.body.chain.certId).toBeTruthy();
+    expect(typeof r1.body.chain.blockNumber).toBe('number');
+    expect(r1.body.chain.confirmations).toBeGreaterThanOrEqual(1);
+    expect(r1.body.chain.issuerAddress).toMatch(/^0x[0-9a-fA-F]{40}$/);
     expect(r2.body.verdict).toBe(Verdict.VERIFIED);
     expect(r2.body.details).toEqual(r1.body.details);
     assertNoSecrets(r1.body);

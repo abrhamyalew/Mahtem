@@ -65,10 +65,14 @@ describe('Issuance, Reconciler, Revoke, and Reissue integration', () => {
 
     expect(res.body.status).toBe(CertStatus.ACTIVE);
     expect(res.body.txHash).toMatch(/^0x[0-9a-fA-F]{64}$/);
+    expect(typeof res.body.blockNumber).toBe('number');
+    expect(res.body.blockHash).toMatch(/^0x[0-9a-fA-F]{64}$/);
 
     const row = await prisma.certificate.findUniqueOrThrow({
       where: { id: res.body.certificateId },
     });
+    expect(row.blockNumber).toBe(res.body.blockNumber);
+    expect(row.blockHash).toBe(res.body.blockHash);
     const chainCred = await gateway.get(row.certIdHash);
     expect(chainCred).not.toBeNull();
     expect(chainCred?.dataHash).toBe(row.dataHash);

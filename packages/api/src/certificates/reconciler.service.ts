@@ -122,12 +122,16 @@ export class ReconcilerService implements OnModuleInit, OnModuleDestroy {
       const hashesOk =
         hashesEqual(row.dataHash, chain.dataHash) && hashesEqual(row.pdfHash, chain.pdfHash);
       if (hashesOk) {
+        const receipt = row.txHash
+          ? await this.gateway.getTransactionReceipt(row.txHash).catch(() => null)
+          : null;
         const nextStatus = chain.isRevoked ? CertStatus.REVOKED : CertStatus.ACTIVE;
         await this.prisma.certificate.updateMany({
           where: { id: row.id, status: CertStatus.ANCHORING },
           data: {
             status: nextStatus,
             issuedAt: new Date(chain.issuedAt * 1000),
+            ...(receipt ? { blockNumber: receipt.blockNumber, blockHash: receipt.blockHash } : {}),
             ...(chain.isRevoked ? { revokedAt: new Date(chain.revokedAt * 1000) } : {}),
           },
         });

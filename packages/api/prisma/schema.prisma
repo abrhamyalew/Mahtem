@@ -49,8 +49,12 @@ model Certificate {
   dataHash         String
   pdfHash          String            @unique
   pdfPath          String
-  txHash           String?
-  chainId          Int
+  txHash            String?
+  blockNumber       Int?
+  blockHash         String?
+  revokeTxHash      String?
+  revokeBlockNumber Int?
+  chainId           Int
   contractAddress  String
   status           CertStatus
   failureReason    String?

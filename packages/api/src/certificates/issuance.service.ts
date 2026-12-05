@@ -38,6 +38,10 @@ export const SAFE_CERTIFICATE_SELECT = {
   graduationDate: true,
   status: true,
   txHash: true,
+  blockNumber: true,
+  blockHash: true,
+  revokeTxHash: true,
+  revokeBlockNumber: true,
   chainId: true,
   contractAddress: true,
   failureReason: true,
@@ -59,6 +63,9 @@ export interface IssueOutcome {
     verificationCode: string;
     status: CertStatus;
     txHash: string | null;
+    blockNumber?: number | null;
+    blockHash?: string | null;
+    explorerTxUrl?: string;
   };
 }
 
@@ -229,7 +236,7 @@ export class IssuanceService {
   async retryAnchor(id: string, opts?: IssueRuntimeOptions): Promise<SafeCertificate> {
     const claim = await this.prisma.certificate.updateMany({
       where: { id, status: CertStatus.FAILED },
-      data: { status: CertStatus.ANCHORING, failureReason: null, txHash: null },
+      data: { status: CertStatus.ANCHORING, failureReason: null },
     });
 
     const row = await this.prisma.certificate.findUnique({ where: { id } });
@@ -250,12 +257,16 @@ export class IssuanceService {
         hashesEqual(row.dataHash, existingChain.dataHash) &&
         hashesEqual(row.pdfHash, existingChain.pdfHash);
       if (hashesOk) {
+        const receipt = row.txHash
+          ? await this.gateway.getTransactionReceipt(row.txHash).catch(() => null)
+          : null;
         const nextStatus = existingChain.isRevoked ? CertStatus.REVOKED : CertStatus.ACTIVE;
         await this.prisma.certificate.updateMany({
           where: { id, status: CertStatus.ANCHORING },
           data: {
             status: nextStatus,
             issuedAt: new Date(existingChain.issuedAt * 1000),
+            ...(receipt ? { blockNumber: receipt.blockNumber, blockHash: receipt.blockHash } : {}),
             ...(existingChain.isRevoked
               ? { revokedAt: new Date(existingChain.revokedAt * 1000) }
               : {}),
@@ -296,7 +307,7 @@ export class IssuanceService {
 
     try {
       const handle = await this.gateway.revoke(row.certIdHash, reasonCode);
-      await handle.wait(this.config.confirmations, 90000);
+      const receipt = await handle.wait(this.config.confirmations, 90000);
       const chain = await this.gateway.get(row.certIdHash);
       await this.prisma.certificate.updateMany({
         where: { id, status: CertStatus.ACTIVE },
@@ -304,6 +315,8 @@ export class IssuanceService {
           status: CertStatus.REVOKED,
           revokedAt: chain?.revokedAt ? new Date(chain.revokedAt * 1000) : new Date(),
           revokeReason: reasonCode,
+          revokeTxHash: handle.txHash,
+          revokeBlockNumber: receipt?.blockNumber ?? null,
         },
       });
     } catch (err) {
@@ -376,6 +389,17 @@ export class IssuanceService {
     return { bytes, filename: `certificate-${row.verificationCode}.pdf` };
   }
 
+  async getVerificationUrlForQr(id: string): Promise<string> {
+    const row = await this.prisma.certificate.findUnique({
+      where: { id },
+      select: { id: true, verificationCode: true },
+    });
+    if (!row) {
+      throw new AppError(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, 'Certificate not found');
+    }
+    return `${this.config.verifyBaseUrl}/verify/${row.verificationCode}`;
+  }
+
   private async sendAndConfirmAnchor(
     id: string,
     displayCode: string,
@@ -418,8 +442,18 @@ export class IssuanceService {
       const issuedAt = chain ? new Date(chain.issuedAt * 1000) : new Date();
       await this.prisma.certificate.updateMany({
         where: { id, status: CertStatus.ANCHORING },
-        data: { status: CertStatus.ACTIVE, issuedAt },
+        data: {
+          status: CertStatus.ACTIVE,
+          issuedAt,
+          blockNumber: receipt.blockNumber,
+          blockHash: receipt.blockHash,
+        },
       });
+
+      const explorerTxUrl =
+        this.config.chainId === 11155111 && txHash
+          ? `https://sepolia.etherscan.io/tx/${txHash}`
+          : undefined;
 
       return {
         httpStatus: 201,
@@ -428,6 +462,9 @@ export class IssuanceService {
           verificationCode: displayCode,
           status: CertStatus.ACTIVE,
           txHash,
+          blockNumber: receipt.blockNumber,
+          blockHash: receipt.blockHash,
+          ...(explorerTxUrl ? { explorerTxUrl } : {}),
         },
       };
     } catch (err) {
