@@ -164,7 +164,7 @@ export function VerdictCard({ result }: { result: VerificationResult }) {
   const issuedState: 'pass' | 'fail' | 'neutral' =
     checks?.liveChainStatus === 'ACTIVE' || checks?.liveChainStatus === 'REVOKED'
       ? 'pass'
-      : result.verdict === Verdict.UNREADABLE
+      : result.verdict === Verdict.UNREADABLE || result.verdict === Verdict.FILE_CHANGED
         ? 'neutral'
         : 'fail';
 
@@ -228,7 +228,9 @@ export function VerdictCard({ result }: { result: VerificationResult }) {
                 {issuedState === 'pass'
                   ? 'Anchored by UoG'
                   : issuedState === 'neutral'
-                    ? 'Not queried'
+                    ? result.verdict === Verdict.FILE_CHANGED
+                      ? 'Not queried (use code)'
+                      : 'Not queried'
                     : 'No record found'}
               </div>
             </div>
