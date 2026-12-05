@@ -19,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav className="nav-links">
               <Link href="/verify">Verify Certificate</Link>
               <Link href="/registrar">Registrar</Link>
+              <Link href="/analytics">Analytics</Link>
               <Link href="/login">Sign In</Link>
             </nav>
           </header>

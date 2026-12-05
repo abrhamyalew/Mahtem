@@ -3,6 +3,8 @@ import { MulterModule } from '@nestjs/platform-express';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { AnalyticsController } from './analytics/analytics.controller';
+import { AnalyticsService } from './analytics/analytics.service';
 import { CertificatesController } from './certificates/certificates.controller';
 import { IssuanceService } from './certificates/issuance.service';
 import { ReconcilerService } from './certificates/reconciler.service';
@@ -29,6 +31,7 @@ export function createAppModule(customConfig?: AppConfig) {
       CertificatesController,
       VerificationController,
       HealthController,
+      AnalyticsController,
     ],
     providers: [
       { provide: AppConfig, useValue: config },
@@ -41,6 +44,7 @@ export function createAppModule(customConfig?: AppConfig) {
       IssuanceService,
       ReconcilerService,
       VerificationService,
+      AnalyticsService,
     ],
     exports: [
       AppConfig,
@@ -52,6 +56,7 @@ export function createAppModule(customConfig?: AppConfig) {
       IssuanceService,
       ReconcilerService,
       VerificationService,
+      AnalyticsService,
     ],
   })
   class DynamicAppModule {}
